@@ -24,7 +24,11 @@ export default function QueuePanel({ queue = [], current, onPlay, onRemove }) {
               onClick={() => onPlay?.(item)}
               data-testid={`queue-item-${item.id}`}
             >
-              <img src={item.artwork} alt="" className="w-10 h-10 rounded-md object-cover" />
+              {item.artwork ? (
+                <img src={item.artwork} alt="" className="w-10 h-10 rounded-md object-cover" />
+              ) : (
+                <div className="w-10 h-10 rounded-md bg-gradient-to-br from-rose-700 to-zinc-900" />
+              )}
               <div className="flex-1 min-w-0">
                 <p className={`text-sm truncate ${active ? "text-rose-300" : ""}`}>{item.title}</p>
                 <p className="text-xs text-zinc-500 truncate">{item.artist} · added by {item.added_by_name}</p>

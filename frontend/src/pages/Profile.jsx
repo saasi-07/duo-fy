@@ -10,7 +10,11 @@ import { useAuth } from "../context/AuthContext";
 function SongRow({ song, onRemove }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/[0.04] transition-colors" data-testid={`song-row-${song.track_id}`}>
-      <img src={song.artwork} alt="" className="w-10 h-10 rounded-md object-cover" />
+      {song.artwork ? (
+        <img src={song.artwork} alt="" className="w-10 h-10 rounded-md object-cover" />
+      ) : (
+        <div className="w-10 h-10 rounded-md bg-gradient-to-br from-rose-700 to-zinc-900" />
+      )}
       <div className="flex-1 min-w-0">
         <p className="text-sm truncate">{song.title}</p>
         <p className="text-xs text-zinc-500 truncate">{song.artist}</p>

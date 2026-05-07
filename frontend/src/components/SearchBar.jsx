@@ -48,7 +48,11 @@ export default function SearchBar({ onAdd }) {
               className="w-full flex items-center gap-3 p-3 hover:bg-white/[0.04] transition-colors text-left"
               data-testid={`search-result-${s.track_id}`}
             >
-              <img src={s.artwork} alt="" className="w-11 h-11 rounded-md object-cover shrink-0" />
+              {s.artwork ? (
+                <img src={s.artwork} alt="" className="w-11 h-11 rounded-md object-cover shrink-0" />
+              ) : (
+                <div className="w-11 h-11 rounded-md bg-gradient-to-br from-rose-700 to-zinc-900 shrink-0" />
+              )}
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{s.title}</p>
                 <p className="text-xs text-zinc-500 truncate">{s.artist}</p>
