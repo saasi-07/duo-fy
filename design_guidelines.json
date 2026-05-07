@@ -1,0 +1,149 @@
+{
+  "project_name": "Duo-fy",
+  "theme": "dark",
+  "archetype": "5 (Jewel & Luxury) - Adapted for Intimacy & Emotion",
+  "emotional_tone": "Intimate, connected, premium, synchronized, emotional",
+  "typography": {
+    "font_families": {
+      "headings": "Outfit",
+      "body": "Manrope",
+      "monospace": "JetBrains Mono"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tighter font-medium",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-medium",
+      "h3": "text-xl sm:text-2xl tracking-tight",
+      "h4": "text-lg sm:text-xl",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm",
+      "overline": "text-xs uppercase tracking-[0.2em] font-bold"
+    },
+    "rules": [
+      "No generic sans-serifs (Inter/Roboto) for headings. Outfit brings tech-elegance.",
+      "Never default to font-bold for headings. Use font-medium with tracking-tighter for a premium feel.",
+      "Use typography to establish hierarchy over varied colors."
+    ]
+  },
+  "colors": {
+    "background": {
+      "primary": "#050505",
+      "secondary": "#0A0A0A",
+      "tertiary": "#121212"
+    },
+    "surface": {
+      "default": "#141414",
+      "glass": "rgba(255, 255, 255, 0.03)",
+      "glass_hover": "rgba(255, 255, 255, 0.06)"
+    },
+    "accent": {
+      "primary": "#E11D48",
+      "primary_hover": "#BE123C",
+      "secondary": "#9F1239",
+      "glow": "rgba(225, 29, 72, 0.4)"
+    },
+    "text": {
+      "primary": "#FAFAFA",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B"
+    },
+    "border": {
+      "default": "rgba(255, 255, 255, 0.08)",
+      "focus": "rgba(225, 29, 72, 0.5)"
+    },
+    "rules": [
+      "Avoid purple-on-white gradients. Stick to deep ruby and crimson for emotional warmth.",
+      "The neutral palette is tinted with deep red/warm tones to prevent it from feeling like cold tech.",
+      "Always set hover colors explicitly to maintain APCA compliance."
+    ]
+  },
+  "layout": {
+    "spacing": {
+      "container": "p-6 md:p-12 lg:p-20",
+      "section_gap": "gap-20 md:gap-32",
+      "item_gap": "gap-4 md:gap-6"
+    },
+    "grids": {
+      "dashboard": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6",
+      "room": "grid-cols-1 lg:grid-cols-12 gap-6",
+      "room_player": "col-span-1 lg:col-span-8 h-full",
+      "room_sidebar": "col-span-1 lg:col-span-4 h-full flex flex-col gap-6"
+    },
+    "rules": [
+      "Do not center-everything. Asymmetry creates tension and modern art feel.",
+      "Grid items MUST be direct children of grid containers.",
+      "Control Room Grid for the Room page: player takes 2/3 width, chat and queue stack in the remaining 1/3."
+    ]
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#E11D48] text-white hover:bg-[#BE123C] rounded-full px-6 py-3 transition-all duration-300 font-medium",
+      "secondary": "bg-white/5 text-white hover:bg-white/10 border border-white/10 rounded-full px-6 py-3 transition-all duration-300",
+      "ghost": "text-zinc-400 hover:text-white transition-colors duration-200"
+    },
+    "cards": {
+      "glassmorphism": "bg-white/[0.03] backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden",
+      "hover_effect": "hover:-translate-y-1 hover:border-white/20 transition-all duration-300 shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+    },
+    "inputs": {
+      "default": "bg-zinc-900/50 border border-white/10 rounded-xl px-4 py-3 text-white placeholder:text-zinc-500 focus:border-[#E11D48] focus:ring-1 focus:ring-[#E11D48] transition-all outline-none"
+    },
+    "toast": "Use Sonner with dark mode inverted styling, red glowing borders on success.",
+    "rules": [
+      "Use Shadcn UI logic but strip Vercel default styles. Apply glassmorphism and rounded-2xl to all heavy containers.",
+      "Cards should not have massive padding if they are list items. Use p-4 to p-6."
+    ]
+  },
+  "motion_and_interactions": {
+    "hover": "Subtle lifts (-translate-y-1) and glow opacity increases.",
+    "page_transitions": "Framer Motion fade and slight scale-up (0.98 to 1) for entering rooms.",
+    "music_visualizer": "Use framer-motion to animate a series of vertical bars simulating sine waves, synced to audio play state.",
+    "particles": "Use lightweight CSS animations or TSParticles for glowing red/gold dust particles in the hero background.",
+    "loading": "Skeleton loaders using animate-pulse with bg-white/5. Avoid spinners where skeleton is better."
+  },
+  "visual_enhancers": {
+    "hero_overlay": "Gradient overlay over hero image: bg-gradient-to-r from-[#050505] via-[#050505]/80 to-transparent.",
+    "active_states": "The 'Tracing Beam' glow effect for the active playing song in the queue."
+  },
+  "media": {
+    "images": [
+      {
+        "category": "hero_background",
+        "url": "https://images.unsplash.com/photo-1742774101914-1925309b1971?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTN8MHwxfHNlYXJjaHwzfHxkYXJrJTIwYWJzdHJhY3QlMjByZWQlMjBsaWdodHxlbnwwfHx8fDE3NzgxMjY0Mjd8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Dark abstract red light bursting from darkness, used as ambient hero section background."
+      },
+      {
+        "category": "feature_couple_listening",
+        "url": "https://images.unsplash.com/photo-1749831238693-07bf9bb43303?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHwyfHxjb3VwbGUlMjBsaXN0ZW5pbmclMjBtdXNpYyUyMGRhcmt8ZW58MHx8fHwxNzc4MTI2NDA4fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Intimate low-light shot of a couple, for the marketing 'Synchronized for Couples' section."
+      },
+      {
+        "category": "feature_music_vibe",
+        "url": "https://images.unsplash.com/photo-1581017816147-2cb8dd55f550?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwyfHxkaiUyMHR1cm50YWJsZSUyMGRhcmt8ZW58MHx8fHwxNzc4MTI2NDI3fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Red and black vinyl record, used for 'Music Discovery' feature highlight."
+      },
+      {
+        "category": "avatar_placeholder",
+        "url": "https://images.unsplash.com/photo-1761155228019-0a29e3f6c8e9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwzfHxjb25jZXJ0JTIwY3Jvd2QlMjBkYXJrJTIwbW9vZHxlbnwwfHx8fDE3NzgxMjY0Mjd8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Silhouettes for default profile pictures/avatars in the connected users list."
+      }
+    ],
+    "icons": {
+      "library": "lucide-react",
+      "style": "Use stroke-width 1.5 or 2 based on visual weight. Keep icon size 20px (w-5 h-5) for standard buttons."
+    }
+  },
+  "testing": {
+    "attributes": [
+      "All interactive elements MUST have data-testid attributes.",
+      "Format: kebab-case, role-based. e.g., data-testid='join-room-button', data-testid='chat-input-field'."
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Install required fonts from Google Fonts: Outfit and Manrope.",
+    "Implement the landing page using plain Tailwind/HTML elements, utilizing framer-motion for the music particles and reveal animations.",
+    "Use Shadcn components for complex interactive pieces (Dropdowns, Dialogs, Sliders for volume), but heavily style them with the provided glassmorphism rules.",
+    "For the Room layout, ensure the music player is the hero of the layout (col-span-8), while the chat/queue reside in a side panel (col-span-4).",
+    "Never use pure black without the `#050505` tint, and ensure all borders use translucent white (`rgba(255,255,255,0.1)`) rather than solid gray.",
+    "Ensure all text layered over images or gradients has sufficient APCA contrast, adding drop-shadows to text if necessary."
+  ]
+}
