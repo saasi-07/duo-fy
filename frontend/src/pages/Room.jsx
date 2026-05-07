@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Copy, Check, Heart } from "lucide-react";
+import { ArrowLeft, Copy, Check, Heart, Share2 } from "lucide-react";
 import { toast } from "sonner";
 
 import Sidebar from "../components/Sidebar";
+import MobileNav from "../components/MobileNav";
 import MusicPlayer from "../components/MusicPlayer";
 import QueuePanel from "../components/QueuePanel";
 import ChatPanel from "../components/ChatPanel";
@@ -14,12 +15,14 @@ import SearchBar from "../components/SearchBar";
 import { api } from "../services/api";
 import { useSocket } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
+import { useSpotifyPlayer } from "../hooks/useSpotifyPlayer";
 
 export default function Room() {
   const { roomId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { socket, connected } = useSocket();
+  const spotify = useSpotifyPlayer();
 
   const [room, setRoom] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,11 +32,10 @@ export default function Room() {
   const [members, setMembers] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
   const [copied, setCopied] = useState(false);
-  const [favSong, setFavSong] = useState(null);  // track_id of currently-favorited song
+  const [favSong, setFavSong] = useState(null);
 
   const joinedRef = useRef(false);
 
-  // Initial fetch
   useEffect(() => {
     let on = true;
     (async () => {
@@ -52,7 +54,6 @@ export default function Room() {
     return () => { on = false; };
   }, [roomId, navigate]);
 
-  // Join socket room when connected
   useEffect(() => {
     if (!socket || !connected || !roomId) return;
     if (joinedRef.current) return;
@@ -60,14 +61,12 @@ export default function Room() {
     socket.emit("join_room", { room_id: roomId }, (ack) => {
       if (ack?.error) { toast.error(ack.error); navigate("/dashboard"); }
     });
-
     return () => {
       try { socket.emit("leave_room", {}); } catch (_) {}
       joinedRef.current = false;
     };
   }, [socket, connected, roomId, navigate]);
 
-  // Socket listeners
   useEffect(() => {
     if (!socket) return;
     const onState = (s) => {
@@ -108,7 +107,6 @@ export default function Room() {
   const isHost = useMemo(() => room && user && room.host_id === user.id, [room, user]);
   const syncing = !connected;
 
-  // Actions
   const playFromQueue = useCallback((item) => {
     socket?.emit("play_song", { song: item, position_ms: 0 });
   }, [socket]);
@@ -161,6 +159,26 @@ export default function Room() {
     } catch { toast.error("Could not copy"); }
   };
 
+  const shareRoom = async () => {
+    if (!room) return;
+    const url = `${window.location.origin}/join/${room.code}`;
+    const data = {
+      title: `Duo-fy · ${room.name}`,
+      text: `Join my Duo-fy room "${room.name}". Code: ${room.code}`,
+      url,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Invite link copied");
+    } catch (_) {
+      // user cancelled or unsupported
+    }
+  };
+
   const toggleFavorite = async () => {
     const s = playback.current_song;
     if (!s) return;
@@ -186,64 +204,87 @@ export default function Room() {
     );
   }
 
+  const mobileRight = (
+    <div className="flex items-center gap-2">
+      <button onClick={shareRoom} className="w-9 h-9 grid place-items-center rounded-full bg-white/5 hover:bg-white/10 border border-white/10" data-testid="mobile-share">
+        <Share2 className="w-4 h-4" />
+      </button>
+      <button onClick={copyCode} className="px-3 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono-soft tracking-[0.3em]" data-testid="mobile-copy-code">
+        {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : room.code}
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen flex bg-[#050505] text-white" data-testid="room-page">
       <Sidebar />
-      <main className="flex-1 px-4 sm:px-6 lg:px-10 py-8 max-w-[1400px]">
-        <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center gap-4 mb-6">
-          <Link to="/dashboard" className="w-9 h-9 grid place-items-center rounded-full bg-white/5 hover:bg-white/10 transition-colors" data-testid="back-to-dashboard">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div className="flex-1 min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.3em] text-rose-400">Room · Hosted by {room.host_name}</p>
-            <h1 className="font-display text-3xl lg:text-4xl tracking-tighter truncate">{room.name}</h1>
-            {room.description && <p className="text-sm text-zinc-500 truncate">{room.description}</p>}
-          </div>
-          <button
-            onClick={copyCode}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-mono-soft tracking-[0.4em]"
-            data-testid="copy-room-code"
-            title="Copy room code"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            {room.code}
-          </button>
-          <button
-            onClick={toggleFavorite}
-            disabled={!playback.current_song}
-            className={`w-9 h-9 grid place-items-center rounded-full border border-white/10 transition-colors ${favSong === playback.current_song?.track_id ? "bg-rose-600 text-white border-transparent" : "bg-white/5 hover:bg-white/10"}`}
-            data-testid="favorite-current"
-            title="Favorite current song"
-          >
-            <Heart className={`w-4 h-4 ${favSong === playback.current_song?.track_id ? "fill-current" : ""}`} />
-          </button>
-        </motion.header>
+      <div className="flex-1 flex flex-col min-w-0">
+        <MobileNav title={room.name} subtitle={`Room · ${room.host_name}`} right={mobileRight} />
+        <main className="flex-1 px-4 sm:px-6 lg:px-10 py-6 lg:py-8 max-w-[1400px]">
+          <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="hidden lg:flex flex-wrap items-center gap-4 mb-6">
+            <Link to="/dashboard" className="w-9 h-9 grid place-items-center rounded-full bg-white/5 hover:bg-white/10 transition-colors" data-testid="back-to-dashboard">
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] uppercase tracking-[0.3em] text-rose-400">Room · Hosted by {room.host_name} {isHost && "· You"}</p>
+              <h1 className="font-display text-3xl lg:text-4xl tracking-tighter truncate">{room.name}</h1>
+              {room.description && <p className="text-sm text-zinc-500 truncate">{room.description}</p>}
+            </div>
+            <button
+              onClick={shareRoom}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm transition-colors"
+              data-testid="share-room"
+              title="Share invite link"
+            >
+              <Share2 className="w-3.5 h-3.5" /> Share
+            </button>
+            <button
+              onClick={copyCode}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-mono-soft tracking-[0.4em]"
+              data-testid="copy-room-code"
+              title="Copy room code"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {room.code}
+            </button>
+            <button
+              onClick={toggleFavorite}
+              disabled={!playback.current_song}
+              className={`w-9 h-9 grid place-items-center rounded-full border border-white/10 transition-colors ${favSong === playback.current_song?.track_id ? "bg-rose-600 text-white border-transparent" : "bg-white/5 hover:bg-white/10"}`}
+              data-testid="favorite-current"
+              title="Favorite current song"
+            >
+              <Heart className={`w-4 h-4 ${favSong === playback.current_song?.track_id ? "fill-current" : ""}`} />
+            </button>
+          </motion.header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 space-y-6">
-            <SearchBar onAdd={addToQueue} />
-            <MusicPlayer
-              playback={playback}
-              onPlayPause={onPlayPause}
-              onSeek={onSeek}
-              onNext={onNext}
-              onPrev={onPrev}
-              syncing={syncing}
-            />
-            <UsersList members={members.length ? members : [{ id: user?.id, name: user?.name }]} hostId={room.host_id} />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-8 space-y-6">
+              <SearchBar onAdd={addToQueue} />
+              <MusicPlayer
+                playback={playback}
+                onPlayPause={onPlayPause}
+                onSeek={onSeek}
+                onNext={onNext}
+                onPrev={onPrev}
+                syncing={syncing}
+                spotify={spotify}
+              />
+              <UsersList members={members.length ? members : [{ id: user?.id, name: user?.name }]} hostId={room.host_id} />
+            </div>
+            <div className="lg:col-span-4 flex flex-col gap-6">
+              <QueuePanel queue={queue} current={playback.current_song} onPlay={playFromQueue} onRemove={removeFromQueue} />
+              <ChatPanel
+                messages={messages}
+                typingUsers={typingUsers}
+                onSend={sendMessage}
+                onTyping={sendTyping}
+                currentUserId={user?.id}
+              />
+            </div>
           </div>
-          <div className="lg:col-span-4 flex flex-col gap-6">
-            <QueuePanel queue={queue} current={playback.current_song} onPlay={playFromQueue} onRemove={removeFromQueue} />
-            <ChatPanel
-              messages={messages}
-              typingUsers={typingUsers}
-              onSend={sendMessage}
-              onTyping={sendTyping}
-              currentUserId={user?.id}
-            />
-          </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

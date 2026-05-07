@@ -8,24 +8,20 @@ const items = [
   { to: "/profile", label: "Profile", icon: User, testid: "nav-profile" },
 ];
 
-export default function Sidebar() {
+/** Internal nav body shared by desktop sidebar and mobile drawer. */
+export function NavBody({ onNavigate }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const initials = (user?.name || "?")
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+    .split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+
+  const handleNav = () => onNavigate?.();
 
   return (
-    <aside
-      className="hidden lg:flex flex-col w-[260px] shrink-0 h-screen sticky top-0 px-5 py-7 border-r border-white/[0.06] bg-[#0A0A0A]"
-      data-testid="sidebar"
-    >
+    <div className="flex flex-col h-full" data-testid="nav-body">
       <button
         className="flex items-center gap-2 mb-10 group"
-        onClick={() => navigate("/dashboard")}
+        onClick={() => { navigate("/dashboard"); handleNav(); }}
         data-testid="sidebar-logo"
       >
         <div className="w-9 h-9 rounded-xl bg-rose-600 grid place-items-center shadow-lg shadow-rose-900/40">
@@ -39,6 +35,7 @@ export default function Sidebar() {
           <NavLink
             key={it.to}
             to={it.to}
+            onClick={handleNav}
             data-testid={it.testid}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-3 rounded-xl transition-colors text-sm ${
@@ -64,7 +61,7 @@ export default function Sidebar() {
             <p className="text-xs text-zinc-500 truncate">{user?.email}</p>
           </div>
           <button
-            onClick={() => { logout(); navigate("/"); }}
+            onClick={() => { logout(); navigate("/"); handleNav(); }}
             data-testid="sidebar-logout"
             className="text-zinc-500 hover:text-rose-400 transition-colors"
             title="Log out"
@@ -76,6 +73,17 @@ export default function Sidebar() {
           <Heart className="w-3 h-3 text-rose-500/70" /> Synced for two
         </p>
       </div>
+    </div>
+  );
+}
+
+export default function Sidebar() {
+  return (
+    <aside
+      className="hidden lg:flex flex-col w-[260px] shrink-0 h-screen sticky top-0 px-5 py-7 border-r border-white/[0.06] bg-[#0A0A0A]"
+      data-testid="sidebar"
+    >
+      <NavBody />
     </aside>
   );
 }

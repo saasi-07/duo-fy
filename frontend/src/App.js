@@ -14,6 +14,7 @@ import Dashboard from "@/pages/Dashboard";
 import Room from "@/pages/Room";
 import Profile from "@/pages/Profile";
 import NotFound from "@/pages/NotFound";
+import JoinByCode from "@/pages/JoinByCode";
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/join/:code" element={<JoinByCode />} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/room/:roomId" element={<ProtectedRoute><Room /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

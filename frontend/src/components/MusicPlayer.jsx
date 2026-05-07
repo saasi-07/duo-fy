@@ -10,9 +10,11 @@ function fmt(ms) {
 }
 
 /**
- * Synchronized audio player.
- *  - audio element pinned to current playback state (received from socket)
- *  - emits play/pause/seek/skip via callbacks
+ * Synchronized music player.
+ *  - Plays via Spotify Web Playback SDK when current_song.source === 'spotify'
+ *    AND the spotify controller is ready.
+ *  - Otherwise plays the 30s preview through an HTML <audio> element.
+ *  - Emits play/pause/seek/skip via callbacks (which broadcast over Socket.IO).
  */
 export default function MusicPlayer({
   playback,        // { current_song, is_playing, position_ms, server_time }
@@ -21,6 +23,7 @@ export default function MusicPlayer({
   onNext,
   onPrev,
   syncing,
+  spotify,         // { ready, deviceId, playUri, pause, resume, seek, setVolume, product }
 }) {
   const audioRef = useRef(null);
   const [vol, setVol] = useState(0.8);
@@ -30,14 +33,14 @@ export default function MusicPlayer({
 
   const song = playback?.current_song;
   const isPlaying = !!playback?.is_playing;
+  const useSpotify = !!(song && song.source === "spotify" && spotify?.ready && spotify?.product === "premium");
 
-  // Apply external playback state to audio element (the sync logic).
+  // Apply external playback state
   useEffect(() => {
+    if (useSpotify) return;  // handled by another effect below
     const audio = audioRef.current;
     if (!audio || !song) return;
-    if (audio.src !== song.preview_url) {
-      audio.src = song.preview_url;
-    }
+    if (audio.src !== song.preview_url) audio.src = song.preview_url || "";
 
     // Compensate for network/server time drift
     const driftMs = playback?.server_time
@@ -48,21 +51,48 @@ export default function MusicPlayer({
     if (Math.abs(audio.currentTime * 1000 - target) > 600) {
       audio.currentTime = target / 1000;
     }
+    if (isPlaying && audio.src) audio.play().catch(() => {});
+    else audio.pause();
+  }, [playback, song, isPlaying, useSpotify]);
+
+  // Spotify SDK playback control
+  useEffect(() => {
+    if (!useSpotify) return;
+    // Pause local audio in case it was active
+    if (audioRef.current) audioRef.current.pause();
+
     if (isPlaying) {
-      audio.play().catch(() => {});
+      const driftMs = playback?.server_time
+        ? Math.max(0, (Date.now() / 1000 - playback.server_time)) * 1000
+        : 0;
+      spotify.playUri(song.uri || song.track_id, (playback?.position_ms || 0) + driftMs);
     } else {
-      audio.pause();
+      spotify.pause();
     }
-  }, [playback, song, isPlaying]);
+  }, [useSpotify, isPlaying, song, playback?.position_ms, playback?.server_time, spotify]);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = muted ? 0 : vol;
-  }, [vol, muted]);
+    if (audioRef.current) audioRef.current.volume = muted ? 0 : vol;
+    if (useSpotify && spotify?.setVolume) spotify.setVolume(muted ? 0 : vol);
+  }, [vol, muted, useSpotify, spotify]);
 
-  // Local timer
+  // Track playback time. For Spotify, we estimate from server_time + elapsed.
   useEffect(() => {
+    if (useSpotify) {
+      setDuration(song?.duration_ms || 30000);
+      const start = Date.now();
+      const baseMs = playback?.position_ms || 0;
+      const baseServer = playback?.server_time ? playback.server_time * 1000 : start;
+      let interval;
+      if (isPlaying) {
+        interval = setInterval(() => {
+          setLocalPos(baseMs + (Date.now() - baseServer));
+        }, 200);
+      } else {
+        setLocalPos(baseMs);
+      }
+      return () => clearInterval(interval);
+    }
     const audio = audioRef.current;
     if (!audio) return;
     const onTime = () => {
@@ -75,13 +105,13 @@ export default function MusicPlayer({
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadedmetadata", onTime);
     };
-  }, [song]);
+  }, [song, useSpotify, isPlaying, playback?.position_ms, playback?.server_time]);
 
   const handlePlayPause = () => {
-    const audio = audioRef.current;
     if (!song) return;
     const newPlaying = !isPlaying;
-    onPlayPause?.(newPlaying, audio ? audio.currentTime * 1000 : 0);
+    const pos = useSpotify ? localPos : (audioRef.current?.currentTime ?? 0) * 1000;
+    onPlayPause?.(newPlaying, pos);
   };
 
   const handleSeek = (e) => {
@@ -90,27 +120,32 @@ export default function MusicPlayer({
     const ratio = (e.clientX - rect.left) / rect.width;
     const ms = Math.max(0, Math.min(duration, ratio * duration));
     onSeek?.(ms);
-    if (audioRef.current) audioRef.current.currentTime = ms / 1000;
+    if (!useSpotify && audioRef.current) audioRef.current.currentTime = ms / 1000;
+    if (useSpotify && spotify?.seek) spotify.seek(ms);
   };
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#1b0a10] via-[#0c0506] to-[#0a0a0a] p-6 md:p-8 grain" data-testid="music-player">
       {/* Sync status pill */}
       <div className="flex items-center gap-2 mb-6">
-        <span className={`relative flex h-2 w-2`}>
+        <span className="relative flex h-2 w-2">
           <span className={`absolute inline-flex h-full w-full rounded-full ${syncing ? "bg-amber-400 animate-ping" : "bg-emerald-400"} opacity-60`} />
           <span className={`relative inline-flex h-2 w-2 rounded-full ${syncing ? "bg-amber-400" : "bg-emerald-400"}`} />
         </span>
         <span className="text-[10px] uppercase tracking-[0.3em] text-zinc-500" data-testid="sync-status">
           {syncing ? "Syncing…" : "In sync"}
         </span>
+        {useSpotify && (
+          <span className="ml-auto text-[10px] uppercase tracking-[0.25em] text-emerald-400 flex items-center gap-1.5" data-testid="spotify-active">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Spotify
+          </span>
+        )}
       </div>
 
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch">
-        {/* Album art with vinyl spin */}
         <div className="relative shrink-0 self-center">
           <div className="absolute inset-0 rounded-full bg-rose-600/30 blur-3xl" />
-          <div className={`relative w-48 h-48 md:w-56 md:h-56 rounded-full overflow-hidden border-4 border-black shadow-[0_25px_60px_-15px_rgba(225,29,72,0.55)] ${isPlaying ? "spin-slow" : ""}`}>
+          <div className={`relative w-44 h-44 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-full overflow-hidden border-4 border-black shadow-[0_25px_60px_-15px_rgba(225,29,72,0.55)] ${isPlaying ? "spin-slow" : ""}`}>
             {song?.artwork ? (
               <img src={song.artwork} alt="" className="w-full h-full object-cover" />
             ) : (
@@ -123,10 +158,9 @@ export default function MusicPlayer({
           {isPlaying && <div className="absolute inset-0 rounded-full pulse-ring pointer-events-none" />}
         </div>
 
-        {/* Info + controls */}
         <div className="flex-1 flex flex-col">
           <p className="text-[10px] uppercase tracking-[0.3em] text-rose-400 mb-2">Now Playing</p>
-          <h2 className="font-display text-3xl md:text-4xl tracking-tighter text-balance leading-tight" data-testid="player-title">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tighter text-balance leading-tight" data-testid="player-title">
             {song?.title || "Nothing playing"}
           </h2>
           <p className="text-zinc-400 mt-1 text-sm md:text-base" data-testid="player-artist">
@@ -134,10 +168,8 @@ export default function MusicPlayer({
           </p>
 
           <div className="mt-auto pt-6">
-            {/* Visualizer */}
             <Visualizer playing={isPlaying && !!song} className="mb-4" />
 
-            {/* Progress */}
             <div
               className="group cursor-pointer h-1.5 rounded-full bg-white/[0.06] relative"
               onClick={handleSeek}
@@ -153,7 +185,6 @@ export default function MusicPlayer({
               <span>{fmt(duration)}</span>
             </div>
 
-            {/* Controls */}
             <div className="flex items-center gap-3 mt-5">
               <button onClick={onPrev} className="w-10 h-10 grid place-items-center rounded-full text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors" data-testid="player-prev">
                 <SkipBack className="w-5 h-5" />
@@ -175,10 +206,7 @@ export default function MusicPlayer({
                   {muted || vol === 0 ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                 </button>
                 <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
+                  type="range" min={0} max={1} step={0.01}
                   value={muted ? 0 : vol}
                   onChange={(e) => { setVol(Number(e.target.value)); setMuted(false); }}
                   className="flex-1 h-1 accent-rose-500"
@@ -190,7 +218,7 @@ export default function MusicPlayer({
         </div>
       </div>
 
-      <audio ref={audioRef} preload="auto" />
+      {!useSpotify && <audio ref={audioRef} preload="auto" />}
     </div>
   );
 }

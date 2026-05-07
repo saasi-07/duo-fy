@@ -24,7 +24,14 @@ export default function Signup() {
     setSubmitting(false);
     if (r.ok) {
       toast.success("Welcome to Duo-fy!");
-      navigate("/dashboard");
+      let pending = null;
+      try { pending = sessionStorage.getItem("duofy.pendingJoin"); } catch (_) {}
+      if (pending) {
+        try { sessionStorage.removeItem("duofy.pendingJoin"); } catch (_) {}
+        navigate(`/join/${pending}`);
+      } else {
+        navigate("/dashboard");
+      }
     } else {
       setError(r.error);
       toast.error(r.error);

@@ -216,6 +216,99 @@ class TestFavorites:
         assert "recently_played" in r.json()
 
 
+# ---------- Spotify (no keys configured) ----------
+class TestSpotifyEndpoints:
+    def test_configured_public(self):
+        r = requests.get(f"{API}/spotify/configured")
+        assert r.status_code == 200
+        assert r.json() == {"configured": False}
+
+    def test_auth_url_requires_auth(self):
+        r = requests.get(f"{API}/spotify/auth-url")
+        assert r.status_code in (401, 403)
+
+    def test_auth_url_when_not_configured(self, alice_token):
+        token, _ = alice_token
+        r = requests.get(f"{API}/spotify/auth-url", headers=auth_hdr(token))
+        assert r.status_code == 400
+        assert "not configured" in r.json().get("detail", "").lower()
+
+    def test_status_when_disconnected(self, alice_token):
+        token, _ = alice_token
+        r = requests.get(f"{API}/spotify/status", headers=auth_hdr(token))
+        assert r.status_code == 200
+        d = r.json()
+        assert d.get("connected") is False
+        assert d.get("configured") is False
+
+    def test_disconnect_no_op(self, alice_token):
+        token, _ = alice_token
+        r = requests.post(f"{API}/spotify/disconnect", headers=auth_hdr(token))
+        assert r.status_code == 200
+        assert r.json() == {"ok": True}
+
+
+# ---------- Login rate limiting ----------
+def _clear_login_attempts():
+    """Clear all login_attempts to keep tests isolated."""
+    import subprocess
+    subprocess.run(
+        ["mongosh", "duofy_database", "--quiet", "--eval", "db.login_attempts.deleteMany({})"],
+        capture_output=True, timeout=10,
+    )
+
+
+class TestLoginRateLimit:
+    def setup_method(self, _m):
+        _clear_login_attempts()
+
+    def teardown_method(self, _m):
+        _clear_login_attempts()
+
+    def test_lockout_after_5_failed_attempts(self):
+        email = ALICE["email"]
+        # 5 wrong attempts -> 401 each
+        for i in range(5):
+            r = requests.post(f"{API}/auth/login", json={"email": email, "password": f"wrong{i}"})
+            assert r.status_code == 401, f"attempt {i+1}: {r.status_code} {r.text}"
+        # 6th attempt -> 429
+        r = requests.post(f"{API}/auth/login", json={"email": email, "password": "wrongX"})
+        assert r.status_code == 429, f"expected 429 lockout, got {r.status_code} {r.text}"
+        detail = r.json().get("detail", "").lower()
+        assert "too many" in detail or "try again" in detail
+
+    def test_successful_login_resets_counter(self):
+        email = ALICE["email"]
+        # 3 wrong attempts (under threshold)
+        for i in range(3):
+            r = requests.post(f"{API}/auth/login", json={"email": email, "password": "wrong"})
+            assert r.status_code == 401
+        # Successful login resets counter
+        r = requests.post(f"{API}/auth/login", json={"email": email, "password": ALICE["password"]})
+        assert r.status_code == 200
+        # After success, can fail 5 more times before lockout
+        for i in range(5):
+            r = requests.post(f"{API}/auth/login", json={"email": email, "password": "wrong"})
+            assert r.status_code == 401, f"after-reset attempt {i+1}: got {r.status_code}"
+        # 6th now triggers lockout
+        r = requests.post(f"{API}/auth/login", json={"email": email, "password": "wrong"})
+        assert r.status_code == 429
+
+
+# ---------- Music: spotify URI shape ----------
+class TestMusicSpotifyURI:
+    def test_itunes_search_includes_spotify_uri_format(self, alice_token):
+        # Per req: routes_music returns spotify URI as `spotify:track:{id}` when source is spotify.
+        # iTunes results don't have spotify_uri but ensure no breakage.
+        token, _ = alice_token
+        r = requests.get(f"{API}/music/search", params={"q": "indie"}, headers=auth_hdr(token))
+        assert r.status_code == 200
+        results = r.json()["results"]
+        assert len(results) > 0
+        # No URI required for iTunes; sanity: ensure track_id present
+        assert "track_id" in results[0]
+
+
 # ---------- Socket.IO end-to-end ----------
 @pytest.mark.asyncio
 async def test_socketio_two_clients_playback_and_chat(alice_token, bob_token):

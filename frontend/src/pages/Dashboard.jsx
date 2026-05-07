@@ -4,6 +4,7 @@ import { Plus, KeyRound, Users, ArrowRight, Disc3, Loader2 } from "lucide-react"
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Sidebar from "../components/Sidebar";
+import MobileNav from "../components/MobileNav";
 import { api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -76,7 +77,9 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen flex bg-[#050505] text-white" data-testid="dashboard-page">
       <Sidebar />
-      <main className="flex-1 px-6 lg:px-12 py-10 max-w-7xl">
+      <div className="flex-1 flex flex-col min-w-0">
+        <MobileNav />
+        <main className="flex-1 px-6 lg:px-12 py-6 lg:py-10 max-w-7xl">
         <motion.header initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
           <p className="text-[11px] uppercase tracking-[0.3em] text-rose-400 mb-2">Dashboard</p>
           <h1 className="font-display text-4xl lg:text-5xl tracking-tighter">
@@ -210,7 +213,8 @@ export default function Dashboard() {
             </div>
           </section>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

@@ -96,7 +96,7 @@ async def spotify_search(q: str = Query(..., min_length=1), user: dict = Depends
         if imgs:
             artwork = imgs[0].get("url", "")
         out.append({
-            "track_id": f"spotify:{t['id']}",
+            "track_id": f"spotify:track:{t['id']}",
             "title": t.get("name", "Unknown"),
             "artist": ", ".join(a["name"] for a in t.get("artists", [])),
             "album": (t.get("album") or {}).get("name", ""),
@@ -104,5 +104,6 @@ async def spotify_search(q: str = Query(..., min_length=1), user: dict = Depends
             "preview_url": t["preview_url"],
             "duration_ms": t.get("duration_ms", 30000),
             "source": "spotify",
+            "uri": f"spotify:track:{t['id']}",
         })
     return {"results": out}

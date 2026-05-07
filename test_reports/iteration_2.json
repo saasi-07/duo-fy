@@ -1,0 +1,68 @@
+{
+  "summary": "Iteration 2 testing of Duo-fy: rate-limit (5+1=429 lockout, reset after success), Spotify endpoints (configured/auth-url/status/disconnect — all graceful 400 since no keys), deep-link /join/:code (auto-join + sessionStorage stash), mobile sidebar drawer at <1024px, desktop sidebar at >=1024px, Profile SpotifyCard, Room Share button (clipboard fallback). Backend: 32/32 pytest pass (8 new tests added). Frontend: 1 functional bug found in Login post-pending-join redirect.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Login.jsx (and likely Signup.jsx)",
+        "issue": "After successful login with sessionStorage 'duofy.pendingJoin' set, navigate(`/join/${pending}`) is called BUT the component re-renders with `user != null` and returns `<Navigate to=\"/dashboard\" replace />` (line 16). React-Router applies this Navigate AFTER the navigate() call, so the deep-link is lost — user lands on /dashboard with pendingJoin already consumed (since Login.jsx removed it from sessionStorage). Verified via network capture: `/api/rooms/join` is NEVER called when arriving via /join/CODE → /login → submit. With BAD code authenticated direct visit, /rooms/join 404 fires correctly.",
+        "selector": "data-testid=login-submit",
+        "priority": "HIGH"
+      },
+      {
+        "component": "MobileNav drawer (Sheet)",
+        "issue": "Radix Dialog console error: 'DialogContent requires a DialogTitle for the component to be accessible'. Affects screen-reader a11y. Wrap title or add VisuallyHidden DialogTitle inside SheetContent.",
+        "selector": "data-testid=mobile-nav-drawer",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Deep-link join after login",
+        "issue": "User pasted invite link → forced to /login → after successful login lands on /dashboard with 'Room not found' toast NEVER fires (correct API call never made). pendingJoin is lost because Login's `<Navigate>` short-circuits.",
+        "affected_selectors": ["[data-testid=login-submit]", "[data-testid=join-by-code-page]"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Mobile drawer (390x844)",
+        "issues": ["Bottom Profile/logout block in the drawer renders just at/below the viewport on a 390x844 mobile so Playwright reports 'Element is outside of the viewport' when clicking the Profile nav link. The drawer is not vertically scrollable inside SheetContent — consider `overflow-y-auto` or making the user card sticky bottom with min-height calc(100vh)."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix Login.jsx (and Signup.jsx): when sessionStorage 'duofy.pendingJoin' is present, skip the early `if (user) return <Navigate to=\"/dashboard\" />` redirect, OR move the post-login redirect into a useEffect that runs only after success, OR consume pendingJoin inside JoinByCode by reading it on mount. Currently broken end-to-end: clicking an invite link as a logged-out user never auto-joins after sign-in.",
+    "Add VisuallyHidden DialogTitle inside MobileNav SheetContent to silence Radix a11y error and improve screen-reader support.",
+    "Make MobileNav SheetContent vertically scrollable (overflow-y-auto) so all nav items + footer reach within small mobile viewports."
+  ],
+  "critical_code_review_comments": [
+    "routes_auth.py: brute-force lockout uses identifier=`{ip}:{email}` — solid. Locked_until reset on expiry works. Successful login clears the counter. 5+1 → 429 verified.",
+    "routes_spotify.py: graceful when env empty; /configured is public (correct), /auth-url & /status & /disconnect require auth. State JWT pattern for OAuth state is good. Use of `os.environ['SPOTIFY_CLIENT_ID']` inside callback is safe because _is_configured() gates it.",
+    "JoinByCode.jsx: correct pattern to stash pendingJoin and depend on user/loading. The bug is in Login.jsx, NOT JoinByCode.jsx.",
+    "MobileNav.jsx: wrap NavBody with proper a11y title; otherwise clean.",
+    "Sidebar.jsx: `hidden lg:flex` correctly hides on small viewports — confirmed at 390 (mobile-nav present, sidebar absent) and 1920 (sidebar present, mobile-nav absent).",
+    "Room.jsx Share button with clipboard fallback works in headless: writes `${origin}/join/${code}` when navigator.share is unavailable — verified via clipboard-read.",
+    "Existing iteration-1 regression: ALL 24 prior tests still pass; no API or socket regression."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added TestSpotifyEndpoints, TestLoginRateLimit, TestMusicSpotifyURI — 8 new tests)"
+  ],
+  "success_rate": {
+    "backend": "100% (32/32)",
+    "frontend": "85% — desktop sidebar/mobile drawer/share/spotify-card/deep-link unauth-stash all pass. Deep-link consumption AFTER login is BROKEN (never reaches /room/{id})."
+  },
+  "test_credentials": "alice@duofy.app / password123 (existing). Tests also auto-create TEST_DeepLink, TEST_Share rooms; ephemeral test_<uuid>@duofy.app users via API.",
+  "seed_data_creation": "Created TEST_DeepLink, TEST_Share rooms during UI flow. login_attempts collection cleared via mongosh between rate-limit tests in setup/teardown.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run backend tests: `cd /app/backend && pytest tests/backend_test.py -v --asyncio-mode=auto`. New test classes: TestSpotifyEndpoints (5), TestLoginRateLimit (2 — uses mongosh to clear `db.login_attempts.deleteMany({})` per test), TestMusicSpotifyURI (1). All 32 pass in ~16s. Frontend bug: Login.jsx pendingJoin handler is broken because of early <Navigate> on user!=null. Fix that and re-test the /join/:code → /login → submit → /room/{id} flow. Mobile drawer Profile link sits below 390x844 viewport — improve scroll. Radix DialogTitle missing — add VisuallyHidden title.",
+  "rca of the issue": "Deep-link bug RCA — Reproduction: (1) authenticate as alice and create a room (note its 6-char code C). (2) clear localStorage to log out. (3) visit /join/C — JoinByCode stashes 'duofy.pendingJoin'=C in sessionStorage and navigates to /login. (4) login as alice. Expected: redirected to /room/{roomId}. Actual: redirected to /dashboard, sessionStorage cleared, no /api/rooms/join request observed in network. Root cause: Login.jsx line 16 `if (user) return <Navigate to=\"/dashboard\" replace />;` runs synchronously on next render after AuthContext setUser; React-Router treats this Navigate element as the latest navigation, overriding the imperative `navigate(\\`/join/${pending}\\`)` queued in onSubmit. Mitigation: (a) move post-login routing into a useEffect that watches `user` and reads pendingJoin once, OR (b) compute redirect target inside the early `<Navigate>` based on pendingJoin: `<Navigate to={pending ? \\`/join/${pending}\\` : '/dashboard'} replace />`, OR (c) remove the early-redirect entirely and rely on the imperative navigate."
+}
