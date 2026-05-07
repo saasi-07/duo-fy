@@ -33,6 +33,17 @@ Build a production-ready full-stack web application called "Duo-fy" — a real-t
 - Full frontend (`/app/frontend/src/`): contexts (Auth, Socket), components (Sidebar, MusicPlayer, QueuePanel, ChatPanel, UsersList, SearchBar, Visualizer, FloatingParticles, ProtectedRoute), pages (Landing, Login, Signup, Dashboard, Room, Profile, NotFound).
 - Tested end-to-end by testing agent: 24/24 backend pytests pass, all critical frontend flows pass (signup → dashboard → create room → search & queue → play/sync → chat → favorites → profile).
 
+## What's been implemented — Iteration 2 (2026-02-07)
+- **Spotify Web Playback SDK** integration: `/app/backend/routes_spotify.py` (OAuth login URL, callback, status, refresh, disconnect); `/app/frontend/src/hooks/useSpotifyPlayer.js` (lazy-load SDK, drive playback for Premium users); MusicPlayer auto-switches to SDK when current song is Spotify and user is Premium-connected. Spotify keys are LIVE.
+- **Deep-link invitations**: `/join/:code` route auto-joins; pending code stashed in sessionStorage when not authed and consumed after login/signup. Share button uses `navigator.share` with clipboard fallback.
+- **Mobile sidebar drawer**: `MobileNav.jsx` using shadcn Sheet — visible only on viewports < 1024px.
+- **Login rate limit**: 5 failed attempts per IP+email in 15 min → HTTP 429. `login_attempts` MongoDB collection.
+
+## What's been implemented — Iteration 3 (2026-02-07)
+- **YouTube Music** integration: `/app/backend/routes_youtube.py` (Data API v3 search, Music category, embeddable filter, ISO 8601 duration parser); `/app/frontend/src/services/youtubeService.js` (search + lazy-load IFrame API); `/app/frontend/src/components/YouTubePlayer.jsx` (slave-to-props sync); standalone `YouTubeSearch.jsx` widget; SearchBar gains a third toggle (iTunes / Spotify / YouTube).
+- MusicPlayer now renders an embedded YouTube IFrame in place of the spinning vinyl when `current_song.source === 'youtube'`. All sync uses the existing Socket.IO events (`play_song`, `pause_song`, `seek_song`) since the song object carries the `source` and `video_id` fields. Two-client sync verified.
+- Backend tests: 36/36 pass.
+
 ## P0/P1/P2 Backlog (post-MVP)
 - **P1** Spotify Web Playback SDK (full track playback for Premium users) — currently search only.
 - **P1** Reactions / emoji on songs in chat ("dancing-together" moments).
