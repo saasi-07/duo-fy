@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Play, Pause, SkipForward, SkipBack, Volume2, VolumeX } from "lucide-react";
 import Visualizer from "./Visualizer";
+import YouTubePlayer from "./YouTubePlayer";
 
 function fmt(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -33,11 +34,12 @@ export default function MusicPlayer({
 
   const song = playback?.current_song;
   const isPlaying = !!playback?.is_playing;
+  const isYouTube = !!(song && song.source === "youtube");
   const useSpotify = !!(song && song.source === "spotify" && spotify?.ready && spotify?.product === "premium");
 
   // Apply external playback state
   useEffect(() => {
-    if (useSpotify) return;  // handled by another effect below
+    if (useSpotify || isYouTube) return;  // handled by other paths
     const audio = audioRef.current;
     if (!audio || !song) return;
     if (audio.src !== song.preview_url) audio.src = song.preview_url || "";
@@ -53,7 +55,7 @@ export default function MusicPlayer({
     }
     if (isPlaying && audio.src) audio.play().catch(() => {});
     else audio.pause();
-  }, [playback, song, isPlaying, useSpotify]);
+  }, [playback, song, isPlaying, useSpotify, isYouTube]);
 
   // Spotify SDK playback control
   useEffect(() => {
@@ -76,9 +78,9 @@ export default function MusicPlayer({
     if (useSpotify && spotify?.setVolume) spotify.setVolume(muted ? 0 : vol);
   }, [vol, muted, useSpotify, spotify]);
 
-  // Track playback time. For Spotify, we estimate from server_time + elapsed.
+  // Track playback time. For Spotify/YouTube, we estimate from server_time + elapsed.
   useEffect(() => {
-    if (useSpotify) {
+    if (useSpotify || isYouTube) {
       setDuration(song?.duration_ms || 30000);
       const start = Date.now();
       const baseMs = playback?.position_ms || 0;
@@ -105,12 +107,14 @@ export default function MusicPlayer({
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadedmetadata", onTime);
     };
-  }, [song, useSpotify, isPlaying, playback?.position_ms, playback?.server_time]);
+  }, [song, useSpotify, isYouTube, isPlaying, playback?.position_ms, playback?.server_time]);
 
   const handlePlayPause = () => {
     if (!song) return;
     const newPlaying = !isPlaying;
-    const pos = useSpotify ? localPos : (audioRef.current?.currentTime ?? 0) * 1000;
+    let pos;
+    if (useSpotify || isYouTube) pos = localPos;
+    else pos = (audioRef.current?.currentTime ?? 0) * 1000;
     onPlayPause?.(newPlaying, pos);
   };
 
@@ -120,8 +124,9 @@ export default function MusicPlayer({
     const ratio = (e.clientX - rect.left) / rect.width;
     const ms = Math.max(0, Math.min(duration, ratio * duration));
     onSeek?.(ms);
-    if (!useSpotify && audioRef.current) audioRef.current.currentTime = ms / 1000;
+    if (!useSpotify && !isYouTube && audioRef.current) audioRef.current.currentTime = ms / 1000;
     if (useSpotify && spotify?.seek) spotify.seek(ms);
+    // YouTubePlayer auto-syncs to playback.position_ms after server emits seek_song
   };
 
   return (
@@ -140,23 +145,34 @@ export default function MusicPlayer({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Spotify
           </span>
         )}
+        {isYouTube && (
+          <span className="ml-auto text-[10px] uppercase tracking-[0.25em] text-red-400 flex items-center gap-1.5" data-testid="youtube-active">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> YouTube
+          </span>
+        )}
       </div>
 
       <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch">
-        <div className="relative shrink-0 self-center">
-          <div className="absolute inset-0 rounded-full bg-rose-600/30 blur-3xl" />
-          <div className={`relative w-44 h-44 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-full overflow-hidden border-4 border-black shadow-[0_25px_60px_-15px_rgba(225,29,72,0.55)] ${isPlaying ? "spin-slow" : ""}`}>
-            {song?.artwork ? (
-              <img src={song.artwork} alt="" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-rose-700 to-zinc-900" />
-            )}
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-8 h-8 rounded-full bg-black border-2 border-white/40" />
-            </div>
+        {isYouTube ? (
+          <div className="md:w-[55%] shrink-0">
+            <YouTubePlayer playback={playback} />
           </div>
-          {isPlaying && <div className="absolute inset-0 rounded-full pulse-ring pointer-events-none" />}
-        </div>
+        ) : (
+          <div className="relative shrink-0 self-center">
+            <div className="absolute inset-0 rounded-full bg-rose-600/30 blur-3xl" />
+            <div className={`relative w-44 h-44 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-full overflow-hidden border-4 border-black shadow-[0_25px_60px_-15px_rgba(225,29,72,0.55)] ${isPlaying ? "spin-slow" : ""}`}>
+              {song?.artwork ? (
+                <img src={song.artwork} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-rose-700 to-zinc-900" />
+              )}
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-black border-2 border-white/40" />
+              </div>
+            </div>
+            {isPlaying && <div className="absolute inset-0 rounded-full pulse-ring pointer-events-none" />}
+          </div>
+        )}
 
         <div className="flex-1 flex flex-col">
           <p className="text-[10px] uppercase tracking-[0.3em] text-rose-400 mb-2">Now Playing</p>
@@ -218,7 +234,7 @@ export default function MusicPlayer({
         </div>
       </div>
 
-      {!useSpotify && <audio ref={audioRef} preload="auto" />}
+      {!useSpotify && !isYouTube && <audio ref={audioRef} preload="auto" />}
     </div>
   );
 }

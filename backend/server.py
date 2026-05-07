@@ -44,12 +44,14 @@ from routes_rooms import router as rooms_router
 from routes_music import router as music_router
 from routes_users import router as users_router
 from routes_spotify import router as spotify_router
+from routes_youtube import router as youtube_router
 
 api_router.include_router(auth_router)
 api_router.include_router(rooms_router)
 api_router.include_router(music_router)
 api_router.include_router(users_router)
 api_router.include_router(spotify_router)
+api_router.include_router(youtube_router)
 
 fastapi_app.include_router(api_router)
 

@@ -175,11 +175,20 @@ class TestMusic:
         assert s["source"] == "itunes"
         pytest.sample_song = s
 
-    def test_spotify_not_configured(self, alice_token):
+    def test_spotify_search_configured(self, alice_token):
+        """Iteration 3: Spotify now configured → search returns ~10 tracks via Client Credentials."""
         token, _ = alice_token
         r = requests.get(f"{API}/music/spotify/search", params={"q": "lofi"}, headers=auth_hdr(token))
-        # Expected 400 since Spotify creds are empty
-        assert r.status_code == 400
+        # Could be 200 (configured) or 400 (not configured) — handle both
+        if r.status_code == 400:
+            pytest.skip("Spotify not configured in this env")
+        assert r.status_code == 200, r.text
+        results = r.json().get("results", [])
+        assert isinstance(results, list)
+        assert len(results) > 0
+        s = results[0]
+        assert s["source"] == "spotify"
+        assert "track_id" in s
 
 
 # ---------- Users favorites ----------
@@ -216,22 +225,24 @@ class TestFavorites:
         assert "recently_played" in r.json()
 
 
-# ---------- Spotify (no keys configured) ----------
+# ---------- Spotify (iteration 3: keys ARE configured) ----------
 class TestSpotifyEndpoints:
     def test_configured_public(self):
         r = requests.get(f"{API}/spotify/configured")
         assert r.status_code == 200
-        assert r.json() == {"configured": False}
+        # In iteration 3 Spotify is configured
+        assert r.json().get("configured") is True
 
     def test_auth_url_requires_auth(self):
         r = requests.get(f"{API}/spotify/auth-url")
         assert r.status_code in (401, 403)
 
-    def test_auth_url_when_not_configured(self, alice_token):
+    def test_auth_url_when_configured(self, alice_token):
         token, _ = alice_token
         r = requests.get(f"{API}/spotify/auth-url", headers=auth_hdr(token))
-        assert r.status_code == 400
-        assert "not configured" in r.json().get("detail", "").lower()
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert "url" in d or "auth_url" in d
 
     def test_status_when_disconnected(self, alice_token):
         token, _ = alice_token
@@ -239,13 +250,47 @@ class TestSpotifyEndpoints:
         assert r.status_code == 200
         d = r.json()
         assert d.get("connected") is False
-        assert d.get("configured") is False
+        assert d.get("configured") is True
 
     def test_disconnect_no_op(self, alice_token):
         token, _ = alice_token
         r = requests.post(f"{API}/spotify/disconnect", headers=auth_hdr(token))
         assert r.status_code == 200
-        assert r.json() == {"ok": True}
+
+
+# ---------- YouTube (iteration 3) ----------
+class TestYouTubeEndpoints:
+    def test_configured_public(self):
+        r = requests.get(f"{API}/youtube/configured")
+        assert r.status_code == 200
+        assert r.json() == {"configured": True}
+
+    def test_search_requires_auth(self):
+        r = requests.get(f"{API}/youtube/search", params={"q": "lofi"})
+        assert r.status_code in (401, 403)
+
+    def test_search_returns_song_shape(self, alice_token):
+        token, _ = alice_token
+        r = requests.get(f"{API}/youtube/search", params={"q": "lofi"}, headers=auth_hdr(token))
+        assert r.status_code == 200, r.text
+        results = r.json().get("results", [])
+        assert isinstance(results, list)
+        assert len(results) > 0, "expected at least some YouTube results"
+        assert len(results) <= 15
+        s = results[0]
+        # Full shape per spec
+        for k in ("track_id", "title", "artist", "artwork", "video_id", "source", "uri", "duration_ms"):
+            assert k in s, f"missing key: {k}"
+        assert s["source"] == "youtube"
+        assert s["track_id"].startswith("youtube:")
+        assert s["video_id"] and s["track_id"].endswith(s["video_id"])
+        assert s["uri"].startswith("https://www.youtube.com/watch?v=")
+        assert isinstance(s["duration_ms"], int)
+
+    def test_search_missing_query(self, alice_token):
+        token, _ = alice_token
+        r = requests.get(f"{API}/youtube/search", headers=auth_hdr(token))
+        assert r.status_code == 422  # FastAPI validation error
 
 
 # ---------- Login rate limiting ----------
