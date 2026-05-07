@@ -14,7 +14,15 @@ export default function Signup() {
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) {
+    let pending = null;
+    try { pending = sessionStorage.getItem("duofy.pendingJoin"); } catch (_) {}
+    if (pending) {
+      try { sessionStorage.removeItem("duofy.pendingJoin"); } catch (_) {}
+      return <Navigate to={`/join/${pending}`} replace />;
+    }
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const onSubmit = async (e) => {
     e.preventDefault();

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Menu, Music2 } from "lucide-react";
-import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
 import { NavBody } from "./Sidebar";
 
 /**
@@ -28,9 +28,10 @@ export default function MobileNav({ title, subtitle, right }) {
         </SheetTrigger>
         <SheetContent
           side="left"
-          className="w-[260px] sm:w-[280px] bg-[#0a0a0a] border-r border-white/[0.06] p-5 pt-16"
+          className="w-[260px] sm:w-[280px] bg-[#0a0a0a] border-r border-white/[0.06] p-5 pt-16 overflow-y-auto"
           data-testid="mobile-nav-drawer"
         >
+          <SheetTitle className="sr-only">Navigation menu</SheetTitle>
           <NavBody onNavigate={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
