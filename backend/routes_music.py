@@ -81,7 +81,7 @@ async def spotify_search(q: str = Query(..., min_length=1), user: dict = Depends
     async with httpx.AsyncClient(timeout=10) as client:
         r = await client.get(
             "https://api.spotify.com/v1/search",
-            params={"q": q, "type": "track", "limit": 20},
+            params={"q": q, "type": "track", "limit": 10},
             headers={"Authorization": f"Bearer {token}"},
         )
         if r.status_code != 200:
@@ -89,8 +89,6 @@ async def spotify_search(q: str = Query(..., min_length=1), user: dict = Depends
         data = r.json()
     out = []
     for t in data.get("tracks", {}).get("items", []):
-        if not t.get("preview_url"):
-            continue
         artwork = ""
         imgs = (t.get("album") or {}).get("images") or []
         if imgs:
@@ -101,7 +99,7 @@ async def spotify_search(q: str = Query(..., min_length=1), user: dict = Depends
             "artist": ", ".join(a["name"] for a in t.get("artists", [])),
             "album": (t.get("album") or {}).get("name", ""),
             "artwork": artwork,
-            "preview_url": t["preview_url"],
+            "preview_url": t.get("preview_url") or "",
             "duration_ms": t.get("duration_ms", 30000),
             "source": "spotify",
             "uri": f"spotify:track:{t['id']}",
